@@ -25,12 +25,13 @@ const fetchHouseholdRows=async(table:string,householdId:string,columns="*",order
 const resolveOperationalAccount=async(householdId:string)=>{const {data,error}=await (supabase as any).from("accounts").select("id,name,holder,type,account_key").eq("household_id",householdId).eq("account_key","nubank").eq("archived",false).maybeSingle();if(error)throw error;if(!data)throw new Error("A conta Nubank — Renan não foi encontrada. Confira Finanças.");return data;};
 const syncOperationalIncome=async(args:{householdId:string;source:string;sourceId:string;date:string;amount:number;description:string;destination:"renan";category:string})=>{
  const operation="pv:auto:"+args.source+":"+args.sourceId;
+ if(args.source==="99_uber"){const {error}=await (supabase as any).from("transactions").delete().eq("household_id",args.householdId).eq("operation","pv:auto:entregas_moto:"+args.sourceId);if(error)throw error;}
  const {data:existingRows,error:findError}=await (supabase as any).from("transactions").select("id").eq("household_id",args.householdId).eq("operation",operation).order("id",{ascending:true}).limit(100);
  if(findError)throw findError;
  const existing=existingRows?.[0];
  if(!(args.amount>0)){const {error}=await (supabase as any).from("transactions").delete().eq("household_id",args.householdId).eq("operation",operation);if(error)throw error;return;}
  const account=await resolveOperationalAccount(args.householdId);
- const payload={household_id:args.householdId,date:args.date||dateNow(),amount:Number(args.amount.toFixed(2)),direction:"entrada",description:args.description,category:args.category,account_id:account.id,holder:"usuario",operation,status:"confirmado",nature:args.source==="entregas_moto"?"pessoal":"empresarial",notes:"Lançamento automático vinculado à origem "+args.source+" ("+args.sourceId+"). Não duplique manualmente."};
+ const payload={household_id:args.householdId,date:args.date||dateNow(),amount:Number(args.amount.toFixed(2)),direction:"entrada",description:args.description,category:args.category,account_id:account.id,holder:"usuario",operation,status:"confirmado",nature:args.source==="99_uber"?"pessoal":"empresarial",notes:"Lançamento automático vinculado à origem "+args.source+" ("+args.sourceId+"). Não duplique manualmente."};
  const result=existing?.id?await (supabase as any).from("transactions").update(payload).eq("id",existing.id).eq("household_id",args.householdId):await (supabase as any).from("transactions").insert(payload);
  if(result.error)throw result.error;
  if(existingRows?.length>1){const {error}=await (supabase as any).from("transactions").delete().eq("household_id",args.householdId).eq("operation",operation).neq("id",existing.id);if(error)throw error;}
@@ -202,7 +203,7 @@ function DrivingWorkspace({householdId}:{householdId:string}){
   const failures:string[]=[];
   for(const row of deliveries){
    try{
-    await syncOperationalIncome({householdId,source:"entregas_moto",sourceId:row.id,date:row.date,amount:Number(row.gross||0)+Number(row.tips||0),description:"Entregas de moto · "+row.platform+" · "+row.date,destination:"renan",category:"Entregas"});
+    await syncOperationalIncome({householdId,source:"99_uber",sourceId:row.id,date:row.date,amount:Number(row.gross||0)+Number(row.tips||0),description:"Entregas de moto · "+row.platform+" · "+row.date,destination:"renan",category:"Entregas"});
     for(const cost of [{category:"Combustível",amount:row.fuel_cost},{category:"Pedágios",amount:row.tolls},{category:"Lavagem",amount:row.wash},{category:"Manutenção",amount:row.maintenance},{category:"Outros custos",amount:row.other_costs}])await syncDeliveryExpense({householdId,sourceId:row.id,date:row.date,amount:Number(cost.amount||0),description:"Entregas de moto · "+cost.category+" · "+row.date,category:cost.category});
    }catch(error){failures.push(row.date+": "+((error as Error).message||"falha ao sincronizar"));}
   }
@@ -224,7 +225,7 @@ function DrivingWorkspace({householdId}:{householdId:string}){
   const payload:any={household_id:householdId,date:form.date,platform:form.platform,start_time:form.start_time,end_time:form.end_time,gross:n(form.gross),tips:0,km_start:form.km_start===""?null:n(form.km_start),km_end:form.km_end===""?null:n(form.km_end),fuel_liters:n(form.fuel_liters),fuel_price:n(form.fuel_price),fuel_cost:fuel,tolls:n(form.tolls),wash:n(form.wash),maintenance:n(form.maintenance),rent_alloc:n(form.rent_alloc),other_costs:n(form.other_costs),hours_online:duration===null?null:Number(duration.toFixed(2)),notes:form.notes||null};
   const result=editing?await (supabase as any).from("driving_sessions").update(payload).eq("id",editing.id).eq("household_id",householdId):await (supabase as any).from("driving_sessions").insert(payload).select("id").single();
   if(result.error)throw result.error;const savedId=editing?.id||result.data?.id;if(!savedId)throw new Error("Turno salvo, mas não foi possível identificar o registro para vinculá-lo ao Financeiro.");
-  await syncOperationalIncome({householdId,source:"entregas_moto",sourceId:savedId,date:payload.date,amount:payload.gross,description:"Entregas de moto · "+payload.platform+" · "+payload.date,destination:"renan",category:"Entregas"});
+  await syncOperationalIncome({householdId,source:"99_uber",sourceId:savedId,date:payload.date,amount:payload.gross,description:"Entregas de moto · "+payload.platform+" · "+payload.date,destination:"renan",category:"Entregas"});
   for(const cost of [{category:"Combustível",amount:payload.fuel_cost},{category:"Pedágios",amount:payload.tolls},{category:"Lavagem",amount:payload.wash},{category:"Manutenção",amount:payload.maintenance},{category:"Outros custos",amount:payload.other_costs}])await syncDeliveryExpense({householdId,sourceId:savedId,date:payload.date,amount:Number(cost.amount||0),description:"Entregas de moto · "+cost.category+" · "+payload.date,category:cost.category});
   toast.success("Turno de entrega e custos vinculados ao Financeiro — Renan.");reset();qc.invalidateQueries({queryKey:["pv","driving_sessions",householdId]});qc.invalidateQueries({queryKey:["pv","driving",householdId]});qc.invalidateQueries({queryKey:["pv"]});
  }catch(err){toast.error((err as Error).message||"Não foi possível salvar ou sincronizar o turno de entrega.");qc.invalidateQueries({queryKey:["pv","driving_sessions",householdId]});qc.invalidateQueries({queryKey:["pv","driving",householdId]});qc.invalidateQueries({queryKey:["pv"]});}finally{setBusy(false)}};
@@ -232,7 +233,7 @@ function DrivingWorkspace({householdId}:{householdId:string}){
  const remove=async(r:any)=>{
   if(!window.confirm("Excluir este turno de entrega? A movimentação e os custos automáticos vinculados também serão removidos."))return;
   const {error}=await (supabase as any).from("driving_sessions").delete().eq("id",r.id).eq("household_id",householdId);if(error){toast.error(error.message);return;}
-  try{await syncOperationalIncome({householdId,source:"entregas_moto",sourceId:r.id,date:r.date,amount:0,description:"",destination:"renan",category:"Entregas"});for(const category of ["Combustível","Pedágios","Lavagem","Manutenção","Outros custos"])await syncDeliveryExpense({householdId,sourceId:r.id,date:r.date,amount:0,description:"",category});toast.success("Turno e vínculos financeiros excluídos.");}
+  try{await syncOperationalIncome({householdId,source:"99_uber",sourceId:r.id,date:r.date,amount:0,description:"",destination:"renan",category:"Entregas"});for(const category of ["Combustível","Pedágios","Lavagem","Manutenção","Outros custos"])await syncDeliveryExpense({householdId,sourceId:r.id,date:r.date,amount:0,description:"",category});toast.success("Turno e vínculos financeiros excluídos.");}
   catch(err){toast.error("Turno excluído, mas a limpeza dos vínculos financeiros falhou. Confira Movimentações: "+((err as Error).message||"erro desconhecido"));}
   finally{qc.invalidateQueries({queryKey:["pv","driving_sessions",householdId]});qc.invalidateQueries({queryKey:["pv","driving",householdId]});qc.invalidateQueries({queryKey:["pv"]});}
  };
@@ -272,7 +273,7 @@ function FinanceDashboard({householdId,onQuickTransaction}:{householdId:string;o
   const shifts=await fetchHouseholdRows("driving_sessions",householdId,"id,date,platform,gross,tips,fuel_cost,tolls,wash,maintenance,other_costs","date");
   const deliveryPlatforms=["iFood","Rappi","99 Entrega","Mercado Livre","Direto / Outro"];
   for(const row of shifts.filter((r:any)=>deliveryPlatforms.includes(r.platform))){
-   await syncOperationalIncome({householdId,source:"entregas_moto",sourceId:row.id,date:row.date,amount:Number(row.gross||0)+Number(row.tips||0),description:"Entregas de moto · "+row.platform+" · "+row.date,destination:"renan",category:"Entregas"});
+   await syncOperationalIncome({householdId,source:"99_uber",sourceId:row.id,date:row.date,amount:Number(row.gross||0)+Number(row.tips||0),description:"Entregas de moto · "+row.platform+" · "+row.date,destination:"renan",category:"Entregas"});
    for(const cost of [{category:"Combustível",amount:row.fuel_cost},{category:"Pedágios",amount:row.tolls},{category:"Lavagem",amount:row.wash},{category:"Manutenção",amount:row.maintenance},{category:"Outros custos",amount:row.other_costs}])await syncDeliveryExpense({householdId,sourceId:row.id,date:row.date,amount:Number(cost.amount||0),description:"Entregas de moto · "+cost.category+" · "+row.date,category:cost.category});
   }
   const events=await fetchHouseholdRows("beverage_events",householdId,"id,date,name,status,items,qty_sold,unit_price","date");
