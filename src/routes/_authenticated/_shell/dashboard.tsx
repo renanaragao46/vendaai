@@ -290,7 +290,7 @@ function FinanceDashboard({householdId,onQuickTransaction}:{householdId:string;o
  const debts=useQuery({queryKey:["pv","finance_debts",householdId],queryFn:()=>fetchHouseholdRows("debts",householdId,"id,creditor,balance_informed,status,next_due,installment_value","created_at",false,false,true)});
  const assets=useQuery({queryKey:["pv","finance_assets",householdId],queryFn:()=>fetchHouseholdRows("assets",householdId,"kind,value,status","created_at")});
  const today=dateNow(),dt=new Date(today+"T12:00:00"),day=dt.getDay(),monday=new Date(dt);monday.setDate(dt.getDate()-(day===0?6:day-1));const weekStart=monday.toLocaleDateString("en-CA"),monthStart=today.slice(0,7)+"-01";
- const all=(transactions.data??[]).filter((x:any)=>!x.source_type),filtered=all.filter((x:any)=>x.status==="confirmado"&&(period==="today"?x.date===today:period==="week"?x.date>=weekStart&&x.date<=today:period==="month"?x.date>=monthStart&&x.date<=today:true));
+ const all=(transactions.data??[]).filter((x:any)=>!x.source_type||x.status==="confirmado"),filtered=all.filter((x:any)=>x.status==="confirmado"&&(period==="today"?x.date===today:period==="week"?x.date>=weekStart&&x.date<=today:period==="month"?x.date>=monthStart&&x.date<=today:true));
  const sum=(direction:string)=>filtered.filter((x:any)=>x.direction===direction).reduce((n:number,x:any)=>n+Number(x.amount||0),0);
  const balances=calculateAccountBalances(accounts.data??[],all);
  const cash=calculateCashTotal(accounts.data??[],all);
@@ -424,7 +424,7 @@ function CrudSection({def,householdId,userId,onNavigate,onQuickTransaction,initi
  const initialForm:Record<string,any>=initialAction?{date:dateNow(),direction:initialAction==="expense"?"saida":initialAction==="transfer"?"transferencia":"entrada",amount:"",description:"",category:"",holder:"usuario",account_id:"",operation:"",status:"confirmado",nature:"pessoal",notes:""}:{};
  const [editing,setEditing]=useState<any|null>(initialAction?{}:null); const [search,setSearch]=useState(""); const [form,setForm]=useState<Record<string,any>>(initialForm);
  const [dragTaskId,setDragTaskId]=useState<string|null>(null);
- const query=useQuery({queryKey:["pv",def.table,householdId],queryFn:async()=>{const rows=await fetchHouseholdRows(def.table,householdId,"*","created_at",false,false,["accounts","debts","tasks","project_nodes","driving_sessions","beverage_events"].includes(def.table));return def.table==="transactions"?rows.filter((row:any)=>!row.source_type):rows;}});
+ const query=useQuery({queryKey:["pv",def.table,householdId],queryFn:async()=>{const rows=await fetchHouseholdRows(def.table,householdId,"*","created_at",false,false,["accounts","debts","tasks","project_nodes","driving_sessions","beverage_events"].includes(def.table));return def.table==="transactions"?rows.filter((row:any)=>!row.source_type||row.status==="confirmado"):rows;}});
  const accountOptions=useQuery({queryKey:["pv","account_options",householdId],enabled:def.table==="transactions",queryFn:async()=>{const {data,error}=await (supabase as any).from("accounts").select("id,name,holder,type").eq("household_id",householdId).eq("archived",false).order("name");if(error)throw error;return data??[]}});
  const projectOptions=useQuery({queryKey:["pv","project_options",householdId],enabled:def.table==="tasks",queryFn:()=>fetchHouseholdRows("project_nodes",householdId,"id,label,status","label",false,true,true)});
 
