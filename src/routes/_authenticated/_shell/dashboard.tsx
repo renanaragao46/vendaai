@@ -55,7 +55,9 @@ const syncOperationalExpense=async(args:{householdId:string;sourceId:string;date
 };
 const syncDeliveryExpense=async(args:{householdId:string;sourceId:string;date:string;amount:number;description:string;category:string})=>{
  const costCode:Record<string,string>={"Combustível":"combustivel","Pedágios":"pedagios","Lavagem":"lavagem","Manutenção":"manutencao","Outros custos":"outros"};
- const operation="pv:auto:entregas_moto_cost:"+args.sourceId+":"+(costCode[args.category]||"outros");
+ const operation="pv:auto:99_uber_cost:"+args.sourceId+":"+(costCode[args.category]||"outros");
+ const legacyOperation="pv:auto:entregas_moto_cost:"+args.sourceId+":"+(costCode[args.category]||"outros");
+ const {error:legacyError}=await (supabase as any).from("transactions").delete().eq("household_id",args.householdId).eq("operation",legacyOperation);if(legacyError)throw legacyError;
  const {data:existingRows,error:findError}=await (supabase as any).from("transactions").select("id").eq("household_id",args.householdId).eq("operation",operation).order("id",{ascending:true}).limit(100);
  if(findError)throw findError;const existing=existingRows?.[0];
  if(!(args.amount>0)){const {error}=await (supabase as any).from("transactions").delete().eq("household_id",args.householdId).eq("operation",operation);if(error)throw error;return;}
