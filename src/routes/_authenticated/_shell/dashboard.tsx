@@ -439,7 +439,7 @@ function CrudSection({def,householdId,userId,onNavigate,onQuickTransaction,initi
     if(hasHistory){toast.error("Esta conta possui movimentações vinculadas. Ela não pode ser excluída sem perder a conciliação e o histórico.");return;}
     if(Math.abs(Number(row.initial_balance||0))>0.005){toast.error("Esta conta possui saldo inicial. Transfira ou zere o saldo antes de excluí-la.");return;}
   }
-  if(def.table==="transactions"&&(Boolean(row?.source_type)||String(row?.operation||"").startsWith("pv:auto:")){toast.info("Este lançamento é vinculado à operação de origem. Edite o registro na área correspondente.");return;}
+  if(def.table==="transactions"&&(Boolean(row?.source_type)||String(row?.operation||"").startsWith("pv:auto:"))){toast.info("Este lançamento é vinculado à operação de origem. Edite o registro na área correspondente.");return;}
   const archiveSource=["driving_sessions","beverage_events"].includes(def.table);
   const cancelTransaction=def.table==="transactions";
   if(!window.confirm(archiveSource?"Arquivar este registro e preservar o histórico?":cancelTransaction?"Cancelar este lançamento e preservar o histórico?":"Excluir este registro? Esta ação não pode ser desfeita."))return;
