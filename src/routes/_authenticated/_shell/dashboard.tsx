@@ -108,7 +108,7 @@ const NAV_TONES:Record<string,string>={
 };
 const brl=(n:number)=>Number(n||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const dateNow=()=>new Date().toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo"});
-const cleanValue=(v:any)=>{if(v===null||v===undefined)return "";const value=typeof v==="object"?JSON.stringify(v):String(v);return value.replace(/Let[ií]cia/gi,"").replace(/companheira/gi,"titular anterior").replace(/Sal[aá]rio\s*CLT/gi,"Registro histórico");};
+const cleanValue=(v:any)=>{if(v===null||v===undefined)return "";const value=typeof v==="object"?JSON.stringify(v):String(v);return value.replace(/Let[ií]cia/gi,"").replace(/companheira/gi,"titular anterior").replace(/Sal[aá]rio\s*CLT/gi,"Registro histórico").replace(/MIMORA|Kaiross/gi,"Registro arquivado").replace(/Mercado Pago/gi,"Conta arquivada");};
 const beverageItems=(row:any)=>Array.isArray(row?.items)?row.items.filter((item:any)=>String(item.product||"").trim()):[];
 const beverageRevenue=(row:any)=>{const items=beverageItems(row);return items.length?items.reduce((sum:number,item:any)=>sum+Number(item.qty_sold||0)*Number(item.unit_price||0),0):Number(row?.revenue||0);};
 const beverageNet=(row:any)=>{const items=beverageItems(row);if(!items.length)return Number(row?.net||0);const revenue=beverageRevenue(row);const goods=items.reduce((sum:number,item:any)=>sum+(Number(item.qty_sold||0)+Number(item.qty_loss||0))*Number(item.unit_cost||0),0);return revenue-goods-Number(row.ice||0)-Number(row.transport||0)-Number(row.space_fee||0)-Number(row.helpers||0)-Number(row.other_costs||0);};
