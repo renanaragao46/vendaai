@@ -177,7 +177,7 @@ function AreaWorkspace({area,householdId,userId,onNavigate,onQuickTransaction,tr
 }
 function DeliveryDashboard({householdId,onRegister}:{householdId:string;onRegister:()=>void}){
  const [period,setPeriod]=useState<"today"|"week"|"month"|"all">("month");
- const q=useQuery({queryKey:["pv","driving_sessions",householdId],queryFn:()=>fetchHouseholdRows("driving_sessions",householdId,"id,date,platform,start_time,end_time,gross,tips,km,hours_online,fuel_cost,tolls,wash,maintenance,rent_alloc,other_costs,net","date")});
+ const q=useQuery({queryKey:["pv","driving_sessions",householdId],queryFn:()=>fetchHouseholdRows("driving_sessions",householdId,"id,date,platform,start_time,end_time,gross,tips,km,hours_online,fuel_cost,tolls,wash,maintenance,rent_alloc,other_costs,net","date",false,false,true)});
  const rows=(q.data??[]).filter((r:any)=>["iFood","Rappi","99 Entrega","Mercado Livre","Direto / Outro"].includes(r.platform));const today=dateNow();const dt=new Date(today+"T12:00:00");const day=dt.getDay();const monday=new Date(dt);monday.setDate(dt.getDate()-(day===0?6:day-1));const weekStart=monday.toLocaleDateString("en-CA");const monthStart=today.slice(0,7)+"-01";
  const filtered=rows.filter((r:any)=>period==="today"?r.date===today:period==="week"?r.date>=weekStart&&r.date<=today:period==="month"?r.date>=monthStart&&r.date<=today:true);
  const sum=(key:string)=>filtered.reduce((a:number,r:any)=>a+Number(r[key]||0),0);
