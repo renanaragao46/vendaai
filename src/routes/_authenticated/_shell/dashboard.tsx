@@ -441,8 +441,8 @@ function CrudSection({def,householdId,userId,onNavigate,onQuickTransaction,initi
   }
   if(def.table==="transactions"&&String(row?.operation||"").startsWith("pv:auto:")){toast.info("Este lançamento é vinculado à operação de origem. Edite o registro na área correspondente.");return;}
   const archiveSource=["driving_sessions","beverage_events"].includes(def.table);
-  if(!window.confirm(archiveSource?"Arquivar este registro e preservar o histórico?":cancelTransaction?"Cancelar este lançamento e preservar o histórico?":"Excluir este registro? Esta ação não pode ser desfeita."))return;
   const cancelTransaction=def.table==="transactions";
+  if(!window.confirm(archiveSource?"Arquivar este registro e preservar o histórico?":cancelTransaction?"Cancelar este lançamento e preservar o histórico?":"Excluir este registro? Esta ação não pode ser desfeita."))return;
   const mutation=archiveSource
    ?await (supabase as any).from(def.table).update({archived:true}).eq("id",row.id).eq("household_id",householdId)
    :cancelTransaction
