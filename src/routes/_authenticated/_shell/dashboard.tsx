@@ -25,7 +25,7 @@ const fetchHouseholdRows=async(table:string,householdId:string,columns="*",order
 const resolveOperationalAccount=async(householdId:string)=>{const {data,error}=await (supabase as any).from("accounts").select("id,name,holder,type,account_key").eq("household_id",householdId).eq("account_key","nubank").eq("archived",false).maybeSingle();if(error)throw error;if(!data)throw new Error("A conta Nubank — Renan não foi encontrada. Confira Finanças.");return data;};
 const syncOperationalIncome=async(args:{householdId:string;source:string;sourceId:string;date:string;amount:number;description:string;destination:"renan";category:string})=>{
  const operation="pv:auto:"+args.source+":"+args.sourceId;
- if(args.source==="99_uber"){const {error}=await (supabase as any).from("transactions").delete().eq("household_id",args.householdId).eq("operation","pv:auto:entregas_moto:"+args.sourceId);if(error)throw error;}
+ if(args.source==="99_uber"){const {error}=await (supabase as any).from("transactions").update({status:"cancelado"}).eq("household_id",args.householdId).eq("operation","pv:auto:entregas_moto:"+args.sourceId);if(error)throw error;}
  const {data:existingRows,error:findError}=await (supabase as any).from("transactions").select("id").eq("household_id",args.householdId).eq("operation",operation).order("id",{ascending:true}).limit(100);
  if(findError)throw findError;
  const existing=existingRows?.[0];
@@ -43,7 +43,7 @@ const syncOperationalExpense=async(args:{householdId:string;sourceId:string;date
  if(findError)throw findError;
  const existing=existingRows?.[0];
  if(!(args.amount>0)){
-  const {error}=await (supabase as any).from("transactions").delete().eq("household_id",args.householdId).eq("operation",operation);
+  const {error}=await (supabase as any).from("transactions").update({status:"cancelado"}).eq("household_id",args.householdId).eq("operation",operation);
   if(error)throw error;
   return;
  }
